@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stroboscopic FFT Visualization</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* slate-900 */
+        }
+        /* Custom slider styles for better dark mode feel */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #334155; /* slate-700 */
+            border-radius: 5px;
+            outline: none;
+        }
+        /* Thumb for Disk 1 */
+        input[type="range"].slider-blue::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #38bdf8; /* sky-500 */
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #0f172a; /* slate-900 */
+        }
+        input[type="range"].slider-blue::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #38bdf8; /* sky-500 */
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #0f172a; /* slate-900 */
+        }
+        /* Thumb for Disk 2 */
+        input[type="range"].slider-green::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #34d399; /* emerald-500 */
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #0f172a; /* slate-900 */
+        }
+        input[type="range"].slider-green::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #34d399; /* emerald-500 */
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #0f172a; /* slate-900 */
+        }
+         /* Thumb for Strobe */
+        input[type="range"].slider-red::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #f87171; /* red-400 */
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #0f172a; /* slate-900 */
+        }
+        input[type="range"].slider-red::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #f87171; /* red-400 */
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #0f172a; /* slate-900 */
+        }
+    </style>
+</head>
+<body class="text-slate-200 flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-slate-800 shadow-2xl rounded-xl p-6 md:p-8 w-full max-w-4xl space-y-6">
+        
+        <h1 class="text-2xl md:text-3xl font-bold text-center text-white">
+            The Stroboscopic Metaphor: Superposition
+        </h1>
+
+        <!-- Main Visualization Area -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-center">
+            
+            <!-- Left: Stroboscopic View -->
+            <div class="space-y-3">
+                <h2 class="text-lg font-semibold text-center text-sky-400">1. Stroboscopic View (The "Sampled" Signal)</h2>
+                <canvas id="strobeCanvas" width="300" height="300" class="bg-slate-900 rounded-lg w-full max-w-xs mx-auto aspect-square"></canvas>
+            </div>
+
+            <!-- Right: FFT Spectrum -->
+            <div class="space-y-3">
+                <h2 class="text-lg font-semibold text-center text-sky-400">2. FFT Amplitude Spectrum (The "Frequency Domain")</h2>
+                <div class="bg-slate-900 rounded-lg p-4 h-[300px] w-full max-w-xs mx-auto flex items-end relative overflow-hidden">
+                    <!-- FFT Plot Container -->
+                    <div id="fftPlot" class="flex items-end justify-between w-full h-full space-x-px">
+                        <!-- Bars will be injected by JS -->
+                    </div>
+                    <!-- FFT Probe Indicator -->
+                    <div id="fftIndicator" class="absolute bottom-0 w-1 h-full bg-red-500/70" style="left: 0%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls Area -->
+        <div class="space-y-6 pt-6 border-t border-slate-700">
+            
+            <!-- Control: Disk Speed 1 -->
+            <div class="space-y-2">
+                <label for="diskSpeedSlider1" class="flex justify-between items-baseline">
+                    <span class="font-medium text-sky-400">Disk 1 Rotation Speed (Signal A)</span>
+                    <span class="text-sm text-sky-400"><output id="diskSpeedValue1">1.0</output> Hz</span>
+                </label>
+                <input type="range" id="diskSpeedSlider1" min="0.5" max="2.0" step="0.1" value="1.0" class="w-full slider-blue">
+            </div>
+
+            <!-- Control: Disk Speed 2 -->
+            <div class="space-y-2">
+                <label for="diskSpeedSlider2" class="flex justify-between items-baseline">
+                    <span class="font-medium text-emerald-400">Disk 2 Rotation Speed (Signal B)</span>
+                    <span class="text-sm text-emerald-400"><output id="diskSpeedValue2">1.5</output> Hz</span>
+                </label>
+                <input type="range" id="diskSpeedSlider2" min="0.5" max="2.0" step="0.1" value="1.5" class="w-full slider-green">
+            </div>
+
+            <!-- Control: Strobe Frequency -->
+            <div class="space-y-2 pt-4 border-t border-slate-700/50">
+                <label for="strobeFrequencySlider" class="flex justify-between items-baseline">
+                    <span class="font-medium text-white">Strobe Frequency (FFT Probe)</span>
+                    <span class="text-sm text-red-400"><output id="strobeFrequencyValue">0.0</output> Hz</span>
+                </label>
+                <p class="text-sm text-slate-400">Slide the red probe to match one of the colored peaks in the FFT chart. Watch what happens to the matching colored disk.</p>
+                <input type="range" id="strobeFrequencySlider" min="0" max="20" step="0.1" value="0" class="w-full slider-red">
+            </div>
+
+        </div>
+
+        <!-- Explanation -->
+        <div class="text-center text-slate-400 pt-4 border-t border-slate-700">
+            <p class="text-sm">
+                The "real" signal is now a chaotic mix of two frequencies. By "probing" with the strobe,
+                you can find the exact frequencies where each component "freezes". This is what the FFT does:
+                it isolates individual frequencies from a complex signal.
+            </p>
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Constants ---
+            const NUM_SPOKES = 8;
+            const FFT_BINS = 40; // 20 Hz max / 0.5 Hz resolution
+            const MAX_FREQ_HZ = 20;
+
+            // --- Get DOM Elements ---
+            const canvas = document.getElementById('strobeCanvas');
+            const ctx = canvas.getContext('2d');
+            const speedSlider1 = document.getElementById('diskSpeedSlider1');
+            const speedValue1 = document.getElementById('diskSpeedValue1');
+            const speedSlider2 = document.getElementById('diskSpeedSlider2');
+            const speedValue2 = document.getElementById('diskSpeedValue2');
+            const strobeSlider = document.getElementById('strobeFrequencySlider');
+            const strobeValue = document.getElementById('strobeFrequencyValue');
+            const fftPlot = document.getElementById('fftPlot');
+            const fftIndicator = document.getElementById('fftIndicator');
+
+            // --- State Variables ---
+            let diskSpeedHz1 = parseFloat(speedSlider1.value);
+            let diskSpeedHz2 = parseFloat(speedSlider2.value);
+            let strobeFrequencyHz = parseFloat(strobeSlider.value);
+            
+            // --- NEW LOGIC ---
+            // These angles track the *perceived* rotation (i.e., the beat frequency).
+            // This is different from the "true" angle.
+            let perceivedAngle1 = 0;
+            let perceivedAngle2 = Math.PI / NUM_SPOKES; // Start offset
+            
+            // We still need the "true" angles for when the strobe is off.
+            let trueDiskAngle1 = 0;
+            let trueDiskAngle2 = Math.PI / NUM_SPOKES;
+            
+            let lastFrameTime = 0;
+
+            // --- Canvas Drawing ---
+            function drawDisks(angle1, angle2) {
+                const width = canvas.width;
+                const height = canvas.height;
+                const centerX = width / 2;
+                const centerY = height / 2;
+                const radius = width * 0.45;
+
+                // Clear canvas
+                ctx.fillStyle = '#0f172a'; // slate-900
+                ctx.fillRect(0, 0, width, height);
+
+                // Draw outer circle
+                ctx.strokeStyle = '#334155'; // slate-700
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+                ctx.stroke();
+
+                // --- Draw Disk 1 (Blue) ---
+                ctx.globalAlpha = 1.0;
+                // Spokes
+                ctx.strokeStyle = '#38bdf8'; // sky-500
+                ctx.lineWidth = 3;
+                for (let i = 0; i < NUM_SPOKES; i++) {
+                    const spokeAngle = angle1 + (i * 2 * Math.PI) / NUM_SPOKES;
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY);
+                    const x = centerX + radius * Math.cos(spokeAngle);
+                    const y = centerY + radius * Math.sin(spokeAngle);
+                    ctx.lineTo(x, y);
+                    ctx.stroke();
+                }
+                // Reference spoke
+                ctx.strokeStyle = '#f87171'; // red-400
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                const refX1 = centerX + radius * Math.cos(angle1);
+                const refY1 = centerY + radius * Math.sin(angle1);
+                ctx.lineTo(refX1, refY1);
+                ctx.stroke();
+
+                // --- Draw Disk 2 (Green) ---
+                ctx.globalAlpha = 0.7; // Make it semi-transparent
+                // Spokes
+                ctx.strokeStyle = '#34d399'; // emerald-500
+                ctx.lineWidth = 3;
+                for (let i = 0; i < NUM_SPOKES; i++) {
+                    const spokeAngle = angle2 + (i * 2 * Math.PI) / NUM_SPOKES;
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY);
+                    const x = centerX + radius * Math.cos(spokeAngle);
+                    const y = centerY + radius * Math.sin(spokeAngle);
+                    ctx.lineTo(x, y);
+                    ctx.stroke();
+                }
+                // Reference spoke
+                ctx.strokeStyle = '#facc15'; // yellow-500
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                const refX2 = centerX + radius * Math.cos(angle2);
+                const refY2 = centerY + radius * Math.sin(angle2);
+                ctx.lineTo(refX2, refY2);
+                ctx.stroke();
+                
+                ctx.globalAlpha = 1.0; // Reset alpha
+            }
+
+            // --- FFT Plot Logic ---
+            function updateFFTPlot() {
+                fftPlot.innerHTML = ''; // Clear old bars
+                const motifFrequency1 = diskSpeedHz1 * NUM_SPOKES;
+                const motifFrequency2 = diskSpeedHz2 * NUM_SPOKES;
+                
+                for (let i = 0; i < FFT_BINS; i++) {
+                    const binFreq = (i / FFT_BINS) * MAX_FREQ_HZ;
+                    const binWidth = (1 / FFT_BINS) * MAX_FREQ_HZ;
+
+                    // Calculate "amplitude" for peak 1
+                    const distance1 = Math.abs(binFreq - motifFrequency1);
+                    let amplitude1 = 0;
+                    if (distance1 < binWidth * 2) {
+                         amplitude1 = 100 * (1 - distance1 / (binWidth * 2));
+                    }
+
+                    // Calculate "amplitude" for peak 2
+                    const distance2 = Math.abs(binFreq - motifFrequency2);
+                    let amplitude2 = 0;
+                    if (distance2 < binWidth * 2) {
+                         amplitude2 = 100 * (1 - distance2 / (binWidth * 2));
+                    }
+                    
+                    // Final amplitude is the max of the two, plus noise floor
+                    const finalAmplitude = Math.max(2, amplitude1, amplitude2);
+                    
+                    // Color the bar based on which peak is dominant
+                    let barColor = '#334155'; // Noise floor color (slate-700)
+                    if (amplitude1 > 2 || amplitude2 > 2) {
+                        if (amplitude1 > amplitude2) {
+                            barColor = '#38bdf8'; // sky-500
+                        } else {
+                            barColor = '#34d399'; // emerald-500
+                        }
+                    }
+
+                    const bar = document.createElement('div');
+                    bar.style.width = `${100 / FFT_BINS}%`;
+                    bar.style.height = `${finalAmplitude}%`;
+                    bar.style.backgroundColor = barColor;
+                    bar.style.borderRadius = '2px 2px 0 0';
+                    fftPlot.appendChild(bar);
+                }
+            }
+
+            function updateFFTIndicator() {
+                const percent = (strobeFrequencyHz / MAX_FREQ_HZ) * 100;
+                fftIndicator.style.left = `${percent}%`;
+            }
+
+            // --- Animation Loop ---
+            function gameLoop(currentTime) {
+                // Initialize timers on the first frame
+                if (lastFrameTime === 0) {
+                    lastFrameTime = currentTime;
+                }
+
+                // Calculate time delta
+                const deltaTimeMs = currentTime - lastFrameTime;
+                const deltaTimeS = deltaTimeMs / 1000.0;
+                lastFrameTime = currentTime;
+
+                let angle1, angle2;
+
+                if (strobeFrequencyHz === 0) {
+                    // --- STROBE IS OFF ---
+                    // Show the "true" motion
+                    trueDiskAngle1 += (diskSpeedHz1 * 2 * Math.PI) * deltaTimeS;
+                    trueDiskAngle2 += (diskSpeedHz2 * 2 * Math.PI) * deltaTimeS;
+                    
+                    angle1 = trueDiskAngle1;
+                    angle2 = trueDiskAngle2;
+
+                    // Sync the perceived angles so they start from the right place
+                    // if the user turns the strobe on.
+                    perceivedAngle1 = trueDiskAngle1;
+                    perceivedAngle2 = trueDiskAngle2;
+
+                } else {
+                    // --- STROBE IS ON ---
+                    // Calculate the perceived "beat" frequency rotation
+                    
+                    // 1. Calculate Motif Frequencies
+                    const motifFreq1 = diskSpeedHz1 * NUM_SPOKES;
+                    const motifFreq2 = diskSpeedHz2 * NUM_SPOKES;
+
+                    // 2. Calculate Apparent (Beat) Frequencies
+                    // This is the "slow-down" frequency you see
+                    const apparentFreq1 = strobeFrequencyHz - motifFreq1;
+                    const apparentFreq2 = strobeFrequencyHz - motifFreq2;
+
+                    // 3. Update perceived angles
+                    // The apparent rotation of the *pattern* is `apparentFreq`.
+                    // The apparent rotation of the *disk itself* (and its reference spoke)
+                    // is the apparent pattern frequency divided by the number of spokes.
+                    perceivedAngle1 += (apparentFreq1 / NUM_SPOKES) * (2 * Math.PI) * deltaTimeS;
+                    perceivedAngle2 += (apparentFreq2 / NUM_SPOKES) * (2 * Math.PI) * deltaTimeS;
+
+                    angle1 = perceivedAngle1;
+                    angle2 = perceivedAngle2;
+
+                    // Also update true angles in the background, so the "strobe off"
+                    // mode is correct if switched to.
+                    trueDiskAngle1 += (diskSpeedHz1 * 2 * Math.PI) * deltaTimeS;
+                    trueDiskAngle2 += (diskSpeedHz2 * 2 * Math.PI) * deltaTimeS;
+                }
+                
+                // Ensure angles don't grow infinitely
+                trueDiskAngle1 %= (2 * Math.PI);
+                trueDiskAngle2 %= (2 * Math.PI);
+                perceivedAngle1 %= (2 * Math.PI);
+                perceivedAngle2 %= (2 * Math.PI);
+
+                // 3. Draw the disks with the correct angles
+                drawDisks(angle1, angle2);
+
+                // 4. Request next frame
+                requestAnimationFrame(gameLoop);
+            }
+
+            // --- Event Listeners ---
+            speedSlider1.addEventListener('input', (e) => {
+                diskSpeedHz1 = parseFloat(e.target.value);
+                speedValue1.textContent = diskSpeedHz1.toFixed(1);
+                updateFFTPlot(); // Redraw the "true" signal
+            });
+
+            speedSlider2.addEventListener('input', (e) => {
+                diskSpeedHz2 = parseFloat(e.target.value);
+                speedValue2.textContent = diskSpeedHz2.toFixed(1);
+                updateFFTPlot(); // Redraw the "true" signal
+            });
+
+            strobeSlider.addEventListener('input', (e) => {
+                strobeFrequencyHz = parseFloat(e.target.value); // <-- Fixed typo here (was e.targe)
+                strobeValue.textContent = strobeFrequencyHz.toFixed(1);
+                updateFFTIndicator(); // Move the "probe"
+                
+                // When the strobe frequency changes, we re-sync the
+                // perceived angles to the true angles to prevent a "jump".
+                // This is a bit of a cheat, but makes it feel more responsive.
+                perceivedAngle1 = trueDiskAngle1;
+                perceivedAngle2 = trueDiskAngle2;
+            });
+
+            // --- Initial Setup ---
+            updateFFTPlot();
+            updateFFTIndicator();
+            requestAnimationFrame(gameLoop);
+        });
+    </script>
+
+</body>
+</html>
